@@ -20,9 +20,10 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/proveedores")
 @CrossOrigin(
-        origins = "*",
-        methods = {RequestMethod.GET, RequestMethod.POST, RequestMethod.PUT, RequestMethod.DELETE, RequestMethod.OPTIONS},
-        allowCredentials = "false"
+    origins = {"https://sistemagestionbocadillos.netlify.app", "http://localhost:5173"},
+    methods = {RequestMethod.GET, RequestMethod.POST, RequestMethod.PUT, RequestMethod.DELETE, RequestMethod.OPTIONS},
+    allowedHeaders = "*",
+    allowCredentials = "false"
 )
 public class ProveedorController {
 

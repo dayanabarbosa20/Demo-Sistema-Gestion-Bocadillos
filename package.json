@@ -1,0 +1,10 @@
+{
+  "name": "sistema-gestion-bocadillos",
+  "private": true,
+  "scripts": {
+    "dev": "npm --prefix frontend-bocadillos run dev",
+    "build": "npm --prefix frontend-bocadillos run build",
+    "lint": "npm --prefix frontend-bocadillos run lint",
+    "preview": "npm --prefix frontend-bocadillos run preview"
+  }
+}

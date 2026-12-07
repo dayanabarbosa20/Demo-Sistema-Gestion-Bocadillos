@@ -2,13 +2,9 @@ package com.fabrica.sistemagestionbocadillos.controller;
 
 import com.fabrica.sistemagestionbocadillos.model.Producto;
 import com.fabrica.sistemagestionbocadillos.repository.ProductoRepository;
-import com.fabrica.sistemagestionbocadillos.service.ProductoService;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -17,30 +13,19 @@ import java.util.Optional;
 @RestController
 @RequestMapping("/api/productos")
 @CrossOrigin(
-    origins = "https://sistemagestionbocadillos.netlify.app",
+    origins = {"https://sistemagestionbocadillos.netlify.app", "http://localhost:5173"},
     methods = {RequestMethod.GET, RequestMethod.POST, RequestMethod.PUT, RequestMethod.DELETE, RequestMethod.OPTIONS},
+    allowedHeaders = "*",
     allowCredentials = "false"
 )
 public class ProductoController {
 
-    private static final Logger logger = LoggerFactory.getLogger(ProductoController.class);
-
     @Autowired
     private ProductoRepository productoRepository;
 
-    @Autowired
-    private ProductoService productoService;
-
     // 1. CREAR (POST)
     @PostMapping
-    @Transactional
     public ResponseEntity<Producto> guardarProducto(@RequestBody Producto producto) {
-        if (productoRepository.count() == 0) {
-            try {
-                productoService.reiniciarSecuenciaProductos();
-            } catch (Exception e) {
-            }
-        }
         return ResponseEntity.status(HttpStatus.CREATED).body(productoRepository.save(producto));
     }
 
@@ -68,7 +53,6 @@ public class ProductoController {
             Producto producto = productoOpt.get();
             producto.setNombre(detalles.getNombre());
             producto.setCategoria(detalles.getCategoria());
-            producto.setUnidad(detalles.getUnidad());
             producto.setPrecio(detalles.getPrecio());
             producto.setCantidad(detalles.getCantidad());
             return ResponseEntity.ok(productoRepository.save(producto));
