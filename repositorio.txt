@@ -1,1 +1,3 @@
-https://github.com/dayanabarbosa20/SISTEMA-GESTION-BOCADILLOS
+Repositorio GitHub: https://github.com/dayanabarbosa20/Demo-Sistema-Gestion-Bocadillos
+Aplicación Desplegada (Netlify): https://sistemagestionbocadillos.netlify.app
+API Backend (Render): https://sistemagestionbocadillos.onrender.com

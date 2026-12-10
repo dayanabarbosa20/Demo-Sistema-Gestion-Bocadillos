@@ -1,52 +1,138 @@
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import api, { apiRoot } from '../services/api';
 import './Dashboard.css';
 
-const metrics = [
-  {
-    title: 'Inventario',
-    value: '180',
-    description: 'Unidades en Stock',
-    path: '/inventario',
-    icon: 'inventory_2',
-    tone: 'green',
-  },
-  {
-    title: 'Pedidos',
-    value: '3',
-    description: 'Pendientes de Despacho',
-    path: '/pedidos',
-    icon: 'orders',
-    tone: 'red',
-  },
-  {
-    title: 'Producción',
-    value: '3',
-    description: 'Lotes Activos',
-    path: '/produccion',
-    icon: 'precision_manufacturing',
-    tone: 'green',
-  },
-  {
-    title: 'Proveedores',
-    value: '10',
-    description: 'Registrados',
-    path: '/proveedores',
-    icon: 'local_shipping',
-    tone: 'green',
-  },
-];
+const INVENTORY_STORAGE_KEY = 'bocadillos-inventory';
 
-const recentBatches = [
-  { code: 'LOT-2606-018', product: 'Bocadillo de guayaba', quantity: '480 unidades', status: 'En producción' },
-  { code: 'LOT-2606-017', product: 'Bocadillo veleño', quantity: '320 unidades', status: 'Completado' },
-  { code: 'LOT-2606-016', product: 'Bocadillo con arequipe', quantity: '240 unidades', status: 'Completado' },
-];
+function leerInventarioLocal() {
+  try {
+    const inventory = JSON.parse(localStorage.getItem(INVENTORY_STORAGE_KEY) || '[]');
+    return Array.isArray(inventory) ? inventory : [];
+  } catch {
+    return [];
+  }
+}
 
-const stockAlerts = [
-  { name: 'Azúcar', amount: '30 kg', minimum: '50 kg', icon: 'cookie' },
-];
+function numeroDe(valor) {
+  const numero = Number(valor);
+  return Number.isFinite(numero) ? numero : 0;
+}
+
+function normalizarEstado(estado) {
+  return String(estado ?? '').trim().toLowerCase();
+}
+
+function obtenerFechaLote(lote) {
+  const fecha = Date.parse(lote.fecha ?? '');
+  return Number.isNaN(fecha) ? 0 : fecha;
+}
 
 export default function Dashboard() {
+  const [inventario, setInventario] = useState([]);
+  const [pedidos, setPedidos] = useState([]);
+  const [lotes, setLotes] = useState([]);
+  const [proveedores, setProveedores] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let mounted = true;
+    const errores = [];
+    const cargarLista = async (peticion, etiqueta, fallback = []) => {
+      try {
+        const response = await peticion;
+        return Array.isArray(response.data) ? response.data : [];
+      } catch (requestError) {
+        console.error(`Error al cargar ${etiqueta}:`, requestError);
+        errores.push(etiqueta);
+        return fallback;
+      }
+    };
+
+    const cargarDashboard = async () => {
+      try {
+        const [inventarioData, pedidosData, lotesData, proveedoresData] = await Promise.all([
+          cargarLista(api.get('/inventario'), 'inventario', leerInventarioLocal()),
+          cargarLista(api.get('/pedidos'), 'pedidos'),
+          cargarLista(apiRoot.get('/produccion'), 'producción'),
+          cargarLista(api.get('/proveedores'), 'proveedores'),
+        ]);
+
+        if (mounted) {
+          setInventario(inventarioData);
+          setPedidos(pedidosData);
+          setLotes(lotesData);
+          setProveedores(proveedoresData);
+          setError(errores.length ? `No se pudieron cargar: ${errores.join(', ')}.` : '');
+        }
+      } catch (requestError) {
+        console.error('Error al cargar el Dashboard:', requestError);
+        if (mounted) setError('No se pudieron cargar los datos del Dashboard.');
+      } finally {
+        if (mounted) setLoading(false);
+      }
+    };
+
+    cargarDashboard();
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const totalInventario = inventario.reduce(
+    (total, item) => total + numeroDe(item.cantidad ?? item.stock),
+    0,
+  );
+  const pedidosPendientes = pedidos.filter((pedido) =>
+    !['entregado', 'cancelado'].includes(normalizarEstado(pedido.estado)),
+  ).length;
+  const lotesActivos = lotes.filter((lote) =>
+    !['completado', 'finalizado', 'terminado'].includes(normalizarEstado(lote.estado)),
+  ).length;
+  const lotesRecientes = [...lotes]
+    .sort((a, b) => obtenerFechaLote(b) - obtenerFechaLote(a)
+      || numeroDe(b.idProduccion) - numeroDe(a.idProduccion))
+    .slice(0, 4);
+  const alertasStock = inventario.filter((item) =>
+    numeroDe(item.cantidad ?? item.stock) <= numeroDe(item.stockMinimo ?? 30),
+  );
+
+  const metrics = [
+    {
+      title: 'Inventario',
+      value: totalInventario.toLocaleString('es-CO'),
+      description: 'Unidades en Stock',
+      path: '/inventario',
+      icon: 'inventory_2',
+      tone: 'green',
+    },
+    {
+      title: 'Pedidos',
+      value: String(pedidosPendientes),
+      description: 'Pendientes de Despacho',
+      path: '/pedidos',
+      icon: 'orders',
+      tone: 'red',
+    },
+    {
+      title: 'Producción',
+      value: String(lotesActivos),
+      description: 'Lotes Activos',
+      path: '/produccion',
+      icon: 'precision_manufacturing',
+      tone: 'green',
+    },
+    {
+      title: 'Proveedores',
+      value: String(proveedores.length),
+      description: 'Registrados',
+      path: '/proveedores',
+      icon: 'local_shipping',
+      tone: 'green',
+    },
+  ];
+
   const today = new Intl.DateTimeFormat('es-CO', {
     day: 'numeric',
     month: 'long',
@@ -123,6 +209,7 @@ export default function Dashboard() {
               <span className="material-symbols-outlined">calendar_month</span> {today}
             </span>
           </div>
+          {error && <p role="status">{error}</p>}
 
           <div className="dashboard-grid">
             {metrics.map((metric) => (
@@ -130,14 +217,14 @@ export default function Dashboard() {
                 key={metric.title}
                 to={metric.path}
                 className="dashboard-kpi"
-                aria-label={`${metric.title}: ${metric.value} ${metric.description}`}
+                aria-label={`${metric.title}: ${loading ? 'Cargando' : metric.value} ${metric.description}`}
               >
                 <span className={`material-symbols-outlined dashboard-kpi-icon ${metric.tone}`} aria-hidden="true">
                   {metric.icon}
                 </span>
                 <span className="dashboard-kpi-info">
                   <span className="dashboard-kpi-title">{metric.title}</span>
-                  <span className="dashboard-kpi-value">{metric.value}</span>
+                  <span className="dashboard-kpi-value">{loading ? '...' : metric.value}</span>
                   <span className="dashboard-kpi-description">{metric.description}</span>
                 </span>
                 <span className="material-symbols-outlined dashboard-kpi-arrow" aria-hidden="true">arrow_forward</span>
@@ -167,18 +254,26 @@ export default function Dashboard() {
                     </tr>
                   </thead>
                   <tbody>
-                    {recentBatches.map((batch) => (
-                      <tr key={batch.code}>
-                        <td className="dashboard-batch-code">{batch.code}</td>
-                        <td>{batch.product}</td>
-                        <td>{batch.quantity}</td>
-                        <td>
-                          <span className={`dashboard-status ${batch.status === 'Completado' ? 'complete' : 'running'}`}>
-                            <span aria-hidden="true" />{batch.status}
-                          </span>
-                        </td>
-                      </tr>
-                    ))}
+                    {loading ? (
+                      <tr><td colSpan="4">Cargando lotes...</td></tr>
+                    ) : lotesRecientes.length > 0 ? lotesRecientes.map((lote, index) => {
+                      const estado = lote.estado ?? 'Sin estado';
+                      const estadoCompleto = ['completado', 'finalizado', 'terminado'].includes(normalizarEstado(estado));
+                      return (
+                        <tr key={lote.idProduccion ?? lote.codigoLote ?? index}>
+                          <td className="dashboard-batch-code">{lote.codigoLote ?? '—'}</td>
+                          <td>{lote.producto?.nombre ?? '—'}</td>
+                          <td>{numeroDe(lote.cantidad).toLocaleString('es-CO')} unidades</td>
+                          <td>
+                            <span className={`dashboard-status ${estadoCompleto ? 'complete' : 'running'}`}>
+                              <span aria-hidden="true" />{estado}
+                            </span>
+                          </td>
+                        </tr>
+                      );
+                    }) : (
+                      <tr><td colSpan="4">No hay lotes de producción registrados.</td></tr>
+                    )}
                   </tbody>
                 </table>
               </div>
@@ -191,20 +286,28 @@ export default function Dashboard() {
                   <h2 id="alerts-title">Alertas de stock bajo</h2>
                 </div>
                 <span className="dashboard-alert-count">
-                  {stockAlerts.length} {stockAlerts.length === 1 ? 'alerta' : 'alertas'}
+                  {loading ? '...' : `${alertasStock.length} ${alertasStock.length === 1 ? 'alerta' : 'alertas'}`}
                 </span>
               </div>
               <ul className="dashboard-alert-list">
-                {stockAlerts.map((item) => (
-                  <li className="dashboard-alert-item" key={item.name}>
-                    <span className="material-symbols-outlined dashboard-alert-icon" aria-hidden="true">{item.icon}</span>
-                    <span className="dashboard-alert-info">
-                      <span className="dashboard-alert-name">{item.name}</span>
-                      <span className="dashboard-alert-minimum">Mínimo: {item.minimum}</span>
-                    </span>
-                    <span className="dashboard-alert-amount">{item.amount}</span>
-                  </li>
-                ))}
+                {loading ? (
+                  <li className="dashboard-alert-item">Cargando alertas...</li>
+                ) : alertasStock.length > 0 ? alertasStock.map((item, index) => {
+                  const unidad = item.unidad || 'Unidad';
+                  const stockMinimo = numeroDe(item.stockMinimo ?? 30);
+                  return (
+                    <li className="dashboard-alert-item" key={item.codigo ?? item.id ?? item.producto ?? index}>
+                      <span className="material-symbols-outlined dashboard-alert-icon" aria-hidden="true">inventory_2</span>
+                      <span className="dashboard-alert-info">
+                        <span className="dashboard-alert-name">{item.producto ?? item.nombre ?? 'Producto'}</span>
+                        <span className="dashboard-alert-minimum">Mínimo: {stockMinimo.toLocaleString('es-CO')} {unidad}</span>
+                      </span>
+                      <span className="dashboard-alert-amount">{numeroDe(item.cantidad ?? item.stock).toLocaleString('es-CO')} {unidad}</span>
+                    </li>
+                  );
+                }) : (
+                  <li className="dashboard-alert-item">No hay alertas de stock activas.</li>
+                )}
               </ul>
               <Link to="/inventario" className="dashboard-stock-link">
                 Revisar inventario <span className="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
