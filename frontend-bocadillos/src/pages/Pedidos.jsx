@@ -4,6 +4,7 @@ import api from '../services/api';
 
 export default function Pedidos() {
   const [listaPedidos, setListaPedidos] = useState([]);
+  const [listaProductos, setListaProductos] = useState([]);
   const [busqueda, setBusqueda] = useState('');
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState('');
@@ -11,6 +12,7 @@ export default function Pedidos() {
   const [pedidoEditando, setPedidoEditando] = useState(null);
   const [formDatos, setFormDatos] = useState({
     cliente: '',
+    producto: '',
     fecha: '',
     total: '',
     estado: 'Pendiente',
@@ -29,13 +31,23 @@ export default function Pedidos() {
     }
   };
 
+  const cargarProductos = async () => {
+    try {
+      const response = await api.get('/productos');
+      setListaProductos(Array.isArray(response.data) ? response.data : []);
+    } catch (requestError) {
+      console.error('No se pudieron cargar productos sugeridos:', requestError);
+    }
+  };
+
   useEffect(() => {
     cargarPedidos();
+    cargarProductos();
   }, []);
 
   const abrirCrear = () => {
     setPedidoEditando(null);
-    setFormDatos({ cliente: '', fecha: '', total: '', estado: 'Pendiente' });
+    setFormDatos({ cliente: '', producto: '', fecha: '', total: '', estado: 'Pendiente' });
     setMostrarModal(true);
   };
 
@@ -43,6 +55,7 @@ export default function Pedidos() {
     setPedidoEditando(item);
     setFormDatos({
       cliente: item.cliente ?? '',
+      producto: item.producto ?? '',
       fecha: item.fecha ?? '',
       total: String(item.total ?? ''),
       estado: item.estado ?? 'Pendiente',
@@ -60,7 +73,8 @@ export default function Pedidos() {
     const idKey = pedidoEditando?.id ?? pedidoEditando?.idPedido;
     const valorTotal = formDatos.total;
     const datosPedido = {
-      cliente: formDatos.cliente,
+      cliente: formDatos.cliente.trim(),
+      producto: (formDatos.producto ?? '').trim(),
       fecha: formDatos.fecha,
       total: Number(String(valorTotal).replace(/\D/g, '')),
       estado: formDatos.estado,
@@ -112,6 +126,7 @@ export default function Pedidos() {
       pedido.idPedido,
       pedido.codigoVisual,
       pedido.cliente,
+      pedido.producto,
       pedido.estado,
       pedido.fecha,
       pedido.total,
@@ -154,6 +169,7 @@ export default function Pedidos() {
               <tr>
                 <th>ID Pedido</th>
                 <th>Cliente</th>
+                <th>Producto / Pedido</th>
                 <th>Fecha</th>
                 <th>Total ($)</th>
                 <th>Estado</th>
@@ -162,9 +178,9 @@ export default function Pedidos() {
             </thead>
             <tbody>
               {cargando ? (
-                <tr><td colSpan="6" style={{ textAlign: 'center', padding: '20px' }}>Cargando pedidos...</td></tr>
+                <tr><td colSpan="7" style={{ textAlign: 'center', padding: '20px' }}>Cargando pedidos...</td></tr>
               ) : error ? (
-                <tr><td colSpan="6" style={{ textAlign: 'center', padding: '20px' }}>{error}</td></tr>
+                <tr><td colSpan="7" style={{ textAlign: 'center', padding: '20px' }}>{error}</td></tr>
               ) : pedidosFiltrados.length > 0 ? (
                 pedidosFiltrados.map((pedido) => {
                   const idKey = pedido.id ?? pedido.idPedido;
@@ -172,6 +188,7 @@ export default function Pedidos() {
                     <tr key={idKey}>
                       <td>{pedido.codigoVisual}</td>
                       <td>{pedido.cliente}</td>
+                      <td>{pedido.producto || '-'}</td>
                       <td>{pedido.fecha ?? '-'}</td>
                       <td>$ {Number(pedido.total || 0).toLocaleString('es-CO')}</td>
                       <td>
@@ -200,7 +217,7 @@ export default function Pedidos() {
                 })
               ) : (
                 <tr>
-                  <td colSpan="6" style={{ textAlign: 'center', padding: '20px' }}>
+                  <td colSpan="7" style={{ textAlign: 'center', padding: '20px' }}>
                     {listaPedidos.length === 0
                       ? 'No hay pedidos registrados.'
                       : 'No se encontraron pedidos que coincidan con la búsqueda.'}
@@ -246,8 +263,27 @@ export default function Pedidos() {
                   value={formDatos.cliente}
                   onChange={(e) => setFormDatos({ ...formDatos, cliente: e.target.value })}
                   style={{ width: '100%', padding: '8px', borderRadius: '4px', border: '1px solid #ccc' }}
+                  placeholder="Ej: Distribuidora El Portal"
                   required
                 />
+              </div>
+              <div style={{ marginBottom: '12px' }}>
+                <label htmlFor="productoPedido" style={{ display: 'block', fontSize: '14px', marginBottom: '5px' }}>Producto / Pedido</label>
+                <input
+                  id="productoPedido"
+                  list="catalogoProductos"
+                  type="text"
+                  value={formDatos.producto}
+                  onChange={(e) => setFormDatos({ ...formDatos, producto: e.target.value })}
+                  style={{ width: '100%', padding: '8px', borderRadius: '4px', border: '1px solid #ccc' }}
+                  placeholder="Selecciona o escribe el pedido"
+                  required
+                />
+                <datalist id="catalogoProductos">
+                  {listaProductos.map((prod, idx) => (
+                    <option key={prod.id ?? prod.idProducto ?? idx} value={prod.nombre} />
+                  ))}
+                </datalist>
               </div>
               <div style={{ marginBottom: '12px' }}>
                 <label htmlFor="fechaPedido" style={{ display: 'block', fontSize: '14px', marginBottom: '5px' }}>Fecha</label>
@@ -269,6 +305,7 @@ export default function Pedidos() {
                   value={formDatos.total}
                   onChange={(e) => setFormDatos({ ...formDatos, total: e.target.value })}
                   style={{ width: '100%', padding: '8px', borderRadius: '4px', border: '1px solid #ccc' }}
+                  placeholder="Ej: 255000"
                   required
                 />
               </div>
