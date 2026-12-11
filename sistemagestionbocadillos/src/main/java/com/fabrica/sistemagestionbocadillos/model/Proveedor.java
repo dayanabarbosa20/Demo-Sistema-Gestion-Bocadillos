@@ -21,6 +21,9 @@ public class Proveedor {
     @Column(name = "nombre")
     private String nombre;
 
+    @Column(name = "insumo")
+    private String insumo;
+
     @Column(name = "telefono")
     private String telefono;
 
@@ -47,6 +50,14 @@ public class Proveedor {
 
     public void setNombre(String nombre) {
         this.nombre = nombre;
+    }
+
+    public String getInsumo() {
+        return insumo;
+    }
+
+    public void setInsumo(String insumo) {
+        this.insumo = insumo;
     }
 
     public String getTelefono() {
