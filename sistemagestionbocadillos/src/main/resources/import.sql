@@ -9,6 +9,7 @@ CREATE TABLE IF NOT EXISTS productos (
 CREATE TABLE IF NOT EXISTS pedido (
     id_pedido INTEGER PRIMARY KEY AUTOINCREMENT,
     cliente TEXT NOT NULL,
+    producto TEXT,
     fecha TEXT NOT NULL,
     total NUMERIC NOT NULL DEFAULT 0.00,
     estado TEXT DEFAULT 'Pendiente'
@@ -17,6 +18,7 @@ CREATE TABLE IF NOT EXISTS pedido (
 CREATE TABLE IF NOT EXISTS proveedor (
     id_proveedor INTEGER PRIMARY KEY AUTOINCREMENT,
     nombre TEXT,
+    insumo TEXT,
     telefono TEXT,
     correo TEXT,
     estado TEXT
@@ -68,20 +70,3 @@ CREATE INDEX IF NOT EXISTS fk_detalle_pedido ON detalle_pedido (id_pedido);
 CREATE INDEX IF NOT EXISTS fk_detalle_productos ON detalle_pedido (id_producto);
 CREATE INDEX IF NOT EXISTS fk_inventario_productos ON inventario (id_producto);
 CREATE INDEX IF NOT EXISTS fk_produccion_productos ON produccion (id_producto);
-
-INSERT INTO productos (id_producto, nombre, precio, estado, cantidad) VALUES
-(1, 'Panelitas', 3500, 'Activo', NULL),
-(3, 'Bocadillo veleño', 4500, 'Activo', NULL),
-(4, 'Guacamaya', 4500, 'Activo', NULL),
-(5, 'Herpus', 5500, 'Activo', NULL),
-(6, 'Lonja', 5250, 'Activo', NULL)
-ON CONFLICT (id_producto) DO NOTHING;
-
-INSERT INTO proveedor (id_proveedor, nombre, telefono, correo, estado) VALUES
-(1, 'Lacteos el Valle', '3171234567', 'Contacto@lacteoselvalle.com', 'Activo')
-ON CONFLICT (id_proveedor) DO NOTHING;
-
-INSERT INTO produccion (id_produccion, codigo_lote, id_producto, cantidad, fecha, estado) VALUES
-(3, 'P001', 5, 345, '2026-10-21', 'Pendiente'),
-(4, 'P001', 5, 232, '2026-10-20', 'En proceso')
-ON CONFLICT (id_produccion) DO NOTHING;
